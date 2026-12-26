@@ -50,7 +50,24 @@ MavlinkPlatform::MavlinkPlatform(const rclcpp::NodeOptions & options)
 : as2::AerialPlatform(options)
 {
   configureSensors();
+  configureParameters();
+  configureClients();
+  configurePublishers();
+  configureSubscribers();
+}
 
+void MavlinkPlatform::configureSensors()
+{
+  imu_sensor_ptr_ = std::make_unique<as2::sensors::Imu>("imu", this);
+  battery_sensor_ptr_ = std::make_unique<as2::sensors::Battery>("battery", this);
+  gps_sensor_ptr_ = std::make_unique<as2::sensors::GPS>("gps", this);
+
+  odometry_raw_estimation_ptr_ =
+    std::make_unique<as2::sensors::Sensor<nav_msgs::msg::Odometry>>("odom", this);
+}
+
+// declare mavlink parameters
+void MavlinkPlatform::configureParameters() {
   base_link_frame_id_ = this->getBaseFrameId();
   odom_frame_id_ = this->getOdomFrameId();
   max_thrust_ = this->getParameter<double>("max_thrust");
@@ -63,8 +80,41 @@ MavlinkPlatform::MavlinkPlatform(const rclcpp::NodeOptions & options)
     this->get_logger(), "Simulation mode: %s",
     this->getParameter<bool>("use_sim_time") ? "true" : "false");
   RCLCPP_INFO(this->get_logger(), "External odometry mode: %s", external_odom_ ? "true" : "false");
+}
 
-  // declare mavlink_ subscribers
+// declare mavlink services
+void MavlinkPlatform::configureClients() {
+  mavlink_arm_client_ =
+    std::make_shared<as2::SynchronousServiceClient<mavros_msgs::srv::CommandBool>>(
+    "mavros/cmd/arming", this);
+
+  mavlink_set_mode_client_ =
+    std::make_shared<as2::SynchronousServiceClient<mavros_msgs::srv::SetMode>>(
+    "mavros/set_mode", this);
+}
+
+// declare mavlink_ publishers
+void MavlinkPlatform::configurePublishers() {
+  mavlink_pose_pub_ = this->create_publisher<geometry_msgs::msg::PoseStamped>(
+    "mavros/setpoint_position/local", 10);
+  mavlink_body_rates_setpoint_pub_ = this->create_publisher<mavros_msgs::msg::AttitudeTarget>(
+    "mavros/setpoint_raw/attitude", 10);
+  mavlink_twist_setpoint_pub_ = this->create_publisher<geometry_msgs::msg::TwistStamped>(
+    "mavros/setpoint_velocity/cmd_vel", 10);
+
+  if (external_odom_) {
+    mavlink_vision_pose_pub_ = this->create_publisher<geometry_msgs::msg::PoseStamped>(
+      "mavros/vision_pose/pose", 10);
+    mavlink_vision_speed_pub_ = this->create_publisher<geometry_msgs::msg::TwistStamped>(
+      "mavros/vision_speed/speed_twist", 10);
+
+    static auto px4_publish_vo_timer = this->create_wall_timer(
+      std::chrono::milliseconds(10), [this]() {this->mavlink_publishVisualOdometry();});
+  }
+}
+
+// declare mavlink_ subscribers
+void MavlinkPlatform::configureSubscribers() {
 
   mavlink_state_sub_ = this->create_subscription<mavros_msgs::msg::State>(
     "mavros/state", rclcpp::SensorDataQoS(),
@@ -78,50 +128,13 @@ MavlinkPlatform::MavlinkPlatform(const rclcpp::NodeOptions & options)
       this->odometry_raw_estimation_ptr_->updateData(*msg);
     });
 
-  // declare mavlink services
-
-  mavlink_arm_client_ =
-    std::make_shared<as2::SynchronousServiceClient<mavros_msgs::srv::CommandBool>>(
-    "mavros/cmd/arming", this);
-  mavlink_set_mode_client_ =
-    std::make_shared<as2::SynchronousServiceClient<mavros_msgs::srv::SetMode>>(
-    "mavros/set_mode", this);
-
-
   if (external_odom_) {
-    mavlink_vision_pose_pub_ = this->create_publisher<geometry_msgs::msg::PoseStamped>(
-      "mavros/vision_pose/pose", 10);
-    mavlink_vision_speed_pub_ = this->create_publisher<geometry_msgs::msg::TwistStamped>(
-      "mavros/vision_speed/speed_twist", 10);
-
     // In real flights, the odometry is published by the onboard computer.
     external_odometry_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>(
       this->generate_global_name(as2_names::topics::self_localization::twist),
       as2_names::topics::self_localization::qos,
       std::bind(&MavlinkPlatform::externalOdomCb, this, std::placeholders::_1));
-
-    static auto px4_publish_vo_timer = this->create_wall_timer(
-      std::chrono::milliseconds(10), [this]() {this->mavlink_publishVisualOdometry();});
   }
-
-  // declare mavlink_ publishers
-
-  mavlink_pose_pub_ = this->create_publisher<geometry_msgs::msg::PoseStamped>(
-    "mavros/setpoint_position/local", 10);
-  mavlink_body_rates_setpoint_pub_ = this->create_publisher<mavros_msgs::msg::AttitudeTarget>(
-    "mavros/setpoint_raw/attitude", 10);
-  mavlink_twist_setpoint_pub_ = this->create_publisher<geometry_msgs::msg::TwistStamped>(
-    "mavros/setpoint_velocity/cmd_vel", 10);
-}
-
-void MavlinkPlatform::configureSensors()
-{
-  imu_sensor_ptr_ = std::make_unique<as2::sensors::Imu>("imu", this);
-  battery_sensor_ptr_ = std::make_unique<as2::sensors::Battery>("battery", this);
-  gps_sensor_ptr_ = std::make_unique<as2::sensors::GPS>("gps", this);
-
-  odometry_raw_estimation_ptr_ =
-    std::make_unique<as2::sensors::Sensor<nav_msgs::msg::Odometry>>("odom", this);
 }
 
 bool MavlinkPlatform::ownSetArmingState(bool state)
@@ -246,6 +259,7 @@ bool MavlinkPlatform::ownSendCommand()
   }
   return true;
 }
+
 void MavlinkPlatform::ownKillSwitch()
 {
   RCLCPP_ERROR(this->get_logger(), "KILL SWITCH TRIGGERED");
@@ -329,11 +343,11 @@ void MavlinkPlatform::mavlink_publishAttitudeSetpoint(
   mavlink_body_rates_setpoint_pub_->publish(msg);
 }
 
-
 void MavlinkPlatform::mavlink_publishTwistSetpoint(const geometry_msgs::msg::TwistStamped & msg)
 {
   mavlink_twist_setpoint_pub_->publish(msg);
 }
+
 void MavlinkPlatform::mavlink_publishPoseSetpoint(const geometry_msgs::msg::PoseStamped & msg)
 {
   mavlink_pose_pub_->publish(msg);

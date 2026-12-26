@@ -92,6 +92,7 @@ public:
    * @brief Create the sensor interfaces the platform publishes.
    */
   void configureSensors() override;
+
   /**
    * @brief Publish the sensor measurements read from the autopilot.
    */
@@ -166,7 +167,7 @@ public:
    */
   bool getFlagSimulationMode();
 
-private:
+protected:
   bool has_mode_settled_ = false;
 
   std::unique_ptr<as2::sensors::Imu> imu_sensor_ptr_;
@@ -290,7 +291,7 @@ private:
     mavlink_vision_speed_pub_->publish(mavlink_vision_speed_msg_);
   }
 
-private:
+protected:
   bool manual_from_operator_ = false;
   bool set_disarm_ = false;
   geometry_msgs::msg::PoseStamped mavlink_vision_pose_msg_;
@@ -306,6 +307,27 @@ private:
   bool external_odom_ = true;
   std::string base_link_frame_id_;
   std::string odom_frame_id_;
+
+protected:
+  /**
+ * @brief Create the parameters.
+ */
+  void configureParameters();
+
+  /**
+   * @brief Create the clients interfaces the platform connects to.
+   */
+  void configureClients();
+
+  /**
+   * @brief Create the publishers interfaces the platform publishes.
+   */
+  void configurePublishers();
+
+  /**
+   * @brief Create the subscribers interfaces the platform subscribes to.
+   */
+  void configureSubscribers();
 };
 
 }  // namespace as2_platform_mavlink
