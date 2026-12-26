@@ -224,7 +224,7 @@ protected:
    *
    * @return true if the autopilot switched.
    */
-  bool mavlink_callOffboardControlMode();
+  virtual bool mavlink_callOffboardControlMode();
 
   // void mavlink_publishTrajectorySetpoint();
   /**
@@ -233,7 +233,7 @@ protected:
    * @param q Commanded orientation.
    * @param thrust Normalized collective thrust, in [0, 1].
    */
-  void mavlink_publishAttitudeSetpoint(const geometry_msgs::msg::Quaternion & q, double thrust);
+  virtual void mavlink_publishAttitudeSetpoint(const geometry_msgs::msg::Quaternion & q, double thrust);
   /**
    * @brief Publish a body rates setpoint to the autopilot.
    *
@@ -242,19 +242,19 @@ protected:
    * @param dyaw Yaw rate, in rad/s.
    * @param thrust Normalized collective thrust, in [0, 1].
    */
-  void mavlink_publishRatesSetpoint(double droll, double dpitch, double dyaw, double thrust);
+  virtual void mavlink_publishRatesSetpoint(double droll, double dpitch, double dyaw, double thrust);
   /**
    * @brief Publish a velocity setpoint to the autopilot.
    *
    * @param msg Twist setpoint.
    */
-  void mavlink_publishTwistSetpoint(const geometry_msgs::msg::TwistStamped & msg);
+  virtual void mavlink_publishTwistSetpoint(const geometry_msgs::msg::TwistStamped & msg);
   /**
    * @brief Publish a position setpoint to the autopilot.
    *
    * @param msg Pose setpoint.
    */
-  void mavlink_publishPoseSetpoint(const geometry_msgs::msg::PoseStamped & msg);
+  virtual void mavlink_publishPoseSetpoint(const geometry_msgs::msg::PoseStamped & msg);
   /**
    * @brief Send a MAVLink COMMAND_LONG to the autopilot.
    *
@@ -263,7 +263,7 @@ protected:
    * @param param2 Second command parameter.
    * @return true if the autopilot acknowledged the command.
    */
-  bool mavlink_callVehicleCommand(uint16_t command, float param1 = 0.0, float param2 = 0.0)
+  virtual bool mavlink_callVehicleCommand(uint16_t command, float param1 = 0.0, float param2 = 0.0)
   {
     auto request = std::make_shared<mavros_msgs::srv::CommandLong::Request>();
     auto response = std::make_shared<mavros_msgs::srv::CommandLong::Response>();
@@ -282,7 +282,7 @@ protected:
   /**
    * @brief Publish the last visual pose and speed to the autopilot estimator.
    */
-  void mavlink_publishVisualOdometry()
+  virtual void mavlink_publishVisualOdometry()
   {
     mavlink_vision_pose_pub_->publish(mavlink_vision_pose_msg_);
     mavlink_vision_speed_pub_->publish(mavlink_vision_speed_msg_);
