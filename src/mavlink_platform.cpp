@@ -114,20 +114,22 @@ void MavlinkPlatform::configurePublishers() {
 }
 
 // declare mavlink_ subscribers
-void MavlinkPlatform::configureSubscribers() {
+rclcpp::SubscriptionOptions MavlinkPlatform::configureSubscribers() {
+  const auto sub_opts = getSubscriptionOptions();
+
   mavlink_state_sub_ = this->create_subscription<mavros_msgs::msg::State>(
     "mavros/state",
     rclcpp::SensorDataQoS(),
     [this](const mavros_msgs::msg::State::SharedPtr msg) {
-        this->mavlinkStateCb(msg);
-    });
+      this->mavlinkStateCb(msg);
+    }, sub_opts);
 
   mavlink_odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
     "mavros/local_position/odom",
     rclcpp::SensorDataQoS(),
     [this](const nav_msgs::msg::Odometry::SharedPtr msg) {
       this->mavlinkOdomCb(msg);
-    });
+  }, sub_opts);
 
   if (external_odom_) {
     // In real flights, the odometry is published by the onboard computer.
@@ -136,8 +138,10 @@ void MavlinkPlatform::configureSubscribers() {
       as2_names::topics::self_localization::qos,
       [this](const geometry_msgs::msg::TwistStamped::SharedPtr msg) {
         this->externalOdomCb(msg);
-      });
+      }, sub_opts);
   }
+
+  return sub_opts;
 }
 
 void MavlinkPlatform::mavlinkStateCb(const mavros_msgs::msg::State::SharedPtr msg)
@@ -371,6 +375,11 @@ void MavlinkPlatform::mavlink_publishTwistSetpoint(const geometry_msgs::msg::Twi
 void MavlinkPlatform::mavlink_publishPoseSetpoint(const geometry_msgs::msg::PoseStamped & msg)
 {
   mavlink_pose_pub_->publish(msg);
+}
+
+rclcpp::SubscriptionOptions MavlinkPlatform::getSubscriptionOptions() {
+  rclcpp::SubscriptionOptions sub_opts;
+  return sub_opts;
 }
 
 }  // namespace as2_platform_mavlink

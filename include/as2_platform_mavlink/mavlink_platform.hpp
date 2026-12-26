@@ -324,7 +324,12 @@ protected:
   /**
    * @brief Create the subscribers interfaces the platform subscribes to.
    */
-  virtual void configureSubscribers();
+  virtual rclcpp::SubscriptionOptions configureSubscribers();
+
+  /**
+  * @brief Create the Subscription Optiopns.
+  */
+  virtual rclcpp::SubscriptionOptions getSubscriptionOptions();
 };
 
 }  // namespace as2_platform_mavlink
