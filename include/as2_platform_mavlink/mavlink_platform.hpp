@@ -176,13 +176,14 @@ protected:
   std::unique_ptr<as2::sensors::GPS> gps_sensor_ptr_;
 
   rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr external_odometry_sub_;
+
   /**
    * @brief Forward an external velocity estimate to the autopilot, as visual
    * odometry.
    *
    * @param msg Twist of the vehicle, from an external localization system.
    */
-  void externalOdomCb(const geometry_msgs::msg::TwistStamped::SharedPtr msg);
+  virtual void externalOdomCb(const geometry_msgs::msg::TwistStamped::SharedPtr msg);
 
   // mavlink_ subscribers
 
@@ -194,16 +195,12 @@ protected:
    *
    * @param msg Autopilot state.
    */
-  void mavlinkStateCb(const mavros_msgs::msg::State::SharedPtr msg)
-  {
-    this->platform_info_msg_.set__connected(msg->connected);
-    this->platform_info_msg_.set__armed(msg->armed);
-    if (msg->mode == "OFFBOARD") {
-      this->platform_info_msg_.set__offboard(true);
-    } else {
-      this->platform_info_msg_.set__offboard(false);
-    }
-  }
+  virtual void mavlinkStateCb(const mavros_msgs::msg::State::SharedPtr msg);
+
+  /**
+   * @param msg Odometry of the vehicle, from an internal localization system.
+   */
+  virtual void mavlinkOdomCb(const nav_msgs::msg::Odometry::SharedPtr msg);
 
   // mavlink clients
   as2::SynchronousServiceClient<mavros_msgs::srv::CommandBool>::SharedPtr mavlink_arm_client_;
@@ -312,22 +309,22 @@ protected:
   /**
  * @brief Create the parameters.
  */
-  void configureParameters();
+  virtual void configureParameters();
 
   /**
    * @brief Create the clients interfaces the platform connects to.
    */
-  void configureClients();
+  virtual void configureClients();
 
   /**
    * @brief Create the publishers interfaces the platform publishes.
    */
-  void configurePublishers();
+  virtual void configurePublishers();
 
   /**
    * @brief Create the subscribers interfaces the platform subscribes to.
    */
-  void configureSubscribers();
+  virtual void configureSubscribers();
 };
 
 }  // namespace as2_platform_mavlink

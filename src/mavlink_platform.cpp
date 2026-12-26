@@ -115,17 +115,18 @@ void MavlinkPlatform::configurePublishers() {
 
 // declare mavlink_ subscribers
 void MavlinkPlatform::configureSubscribers() {
-
   mavlink_state_sub_ = this->create_subscription<mavros_msgs::msg::State>(
-    "mavros/state", rclcpp::SensorDataQoS(),
-    std::bind(&MavlinkPlatform::mavlinkStateCb, this, std::placeholders::_1));
+    "mavros/state",
+    rclcpp::SensorDataQoS(),
+    [this](const mavros_msgs::msg::State::SharedPtr msg) {
+        this->mavlinkStateCb(msg);
+    });
 
   mavlink_odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
-    "mavros/local_position/odom", rclcpp::SensorDataQoS(),
-    [&](const nav_msgs::msg::Odometry::SharedPtr msg) {
-      msg->child_frame_id = base_link_frame_id_;
-      msg->header.frame_id = odom_frame_id_;
-      this->odometry_raw_estimation_ptr_->updateData(*msg);
+    "mavros/local_position/odom",
+    rclcpp::SensorDataQoS(),
+    [this](const nav_msgs::msg::Odometry::SharedPtr msg) {
+      this->mavlinkOdomCb(msg);
     });
 
   if (external_odom_) {
@@ -133,8 +134,27 @@ void MavlinkPlatform::configureSubscribers() {
     external_odometry_sub_ = this->create_subscription<geometry_msgs::msg::TwistStamped>(
       this->generate_global_name(as2_names::topics::self_localization::twist),
       as2_names::topics::self_localization::qos,
-      std::bind(&MavlinkPlatform::externalOdomCb, this, std::placeholders::_1));
+      [this](const geometry_msgs::msg::TwistStamped::SharedPtr msg) {
+        this->externalOdomCb(msg);
+      });
   }
+}
+
+void MavlinkPlatform::mavlinkStateCb(const mavros_msgs::msg::State::SharedPtr msg)
+{
+  this->platform_info_msg_.set__connected(msg->connected);
+  this->platform_info_msg_.set__armed(msg->armed);
+  if (msg->mode == "OFFBOARD") {
+    this->platform_info_msg_.set__offboard(true);
+  } else {
+    this->platform_info_msg_.set__offboard(false);
+  }
+}
+
+void MavlinkPlatform::mavlinkOdomCb(const nav_msgs::msg::Odometry::SharedPtr msg) {
+  msg->child_frame_id = base_link_frame_id_;
+  msg->header.frame_id = odom_frame_id_;
+  this->odometry_raw_estimation_ptr_->updateData(*msg);
 }
 
 bool MavlinkPlatform::ownSetArmingState(bool state)
