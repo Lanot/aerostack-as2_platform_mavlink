@@ -324,7 +324,7 @@ protected:
   /**
    * @brief Create the subscribers interfaces the platform subscribes to.
    */
-  virtual rclcpp::SubscriptionOptions configureSubscribers();
+  virtual void configureSubscribers();
 
   /**
   * @brief Create the Subscription Optiopns.

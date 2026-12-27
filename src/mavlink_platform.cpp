@@ -114,7 +114,7 @@ void MavlinkPlatform::configurePublishers() {
 }
 
 // declare mavlink_ subscribers
-rclcpp::SubscriptionOptions MavlinkPlatform::configureSubscribers() {
+void MavlinkPlatform::configureSubscribers() {
   const auto sub_opts = getSubscriptionOptions();
 
   mavlink_state_sub_ = this->create_subscription<mavros_msgs::msg::State>(
@@ -140,8 +140,6 @@ rclcpp::SubscriptionOptions MavlinkPlatform::configureSubscribers() {
         this->externalOdomCb(msg);
       }, sub_opts);
   }
-
-  return sub_opts;
 }
 
 void MavlinkPlatform::mavlinkStateCb(const mavros_msgs::msg::State::SharedPtr msg)
