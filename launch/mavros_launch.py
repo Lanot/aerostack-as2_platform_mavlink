@@ -27,7 +27,7 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
-"""Launch px4 node."""
+"""Launch the MAVROS node for the autopilot of the platform."""
 
 __authors__ = 'Miguel Fernández Cortizas, Rafael Pérez Seguí'
 __copyright__ = 'Copyright (c) 2022 Universidad Politécnica de Madrid'
@@ -43,7 +43,7 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
-
+from launch_ros.parameter_descriptions import ParameterValue
 
 def get_mavros_config_file():
     """Return the mavros config file."""
@@ -63,27 +63,33 @@ def get_node(context, *args, **kwargs) -> list:
     """
     # Get plugin name
     config_yaml = PathJoinSubstitution(
-        [FindPackageShare('mavros'), 'launch', 'px4_config.yaml'])
+        [FindPackageShare('mavros'), 'launch', 'apm_config.yaml'])
     pluginlists_yaml = PathJoinSubstitution(
-        [FindPackageShare('mavros'), 'launch', 'px4_pluginlists.yaml'])
+        [FindPackageShare('mavros'), 'launch', 'apm_pluginlists.yaml'])
     namespace = LaunchConfiguration('namespace').perform(context)
-    if namespace == 'mavros':
-        ns = 'mavros'
-    else:
-        ns = namespace + '/mavros'
-    print(f'Namespace: {ns}')
+
+    # MAVROS puts its UAS and plugin topics below its own "mavros" name.
+    # Give the container only the drone namespace to avoid /mavros/mavros.
+    # if namespace == 'mavros':
+    #     ns = 'mavros'
+    # else:
+    #     ns = namespace + '/mavros'
+    # print(f'Namespace: {ns}')
 
     return [
         Node(
             package='mavros',
             executable='mavros_node',
-            namespace=ns,
+            namespace=namespace, #fix
             output=LaunchConfiguration('log_output'),
             parameters=[config_yaml,
                         pluginlists_yaml,
                         LaunchConfigurationFromConfigFile(
                             'mavros_config_file',
-                            default_file=get_mavros_config_file())
+                            default_file=get_mavros_config_file()),
+                        {
+                            'use_sim_time': ParameterValue(LaunchConfiguration('use_sim_time'),
+                                                           value_type=bool)},
                         ],
             remappings=[('imu/data', f'/{namespace}/sensor_measurements/imu'),
                         ('global_position/global', f'/{namespace}/sensor_measurements/gps'),
@@ -104,6 +110,11 @@ def generate_launch_description():
         DeclareLaunchArgumentsFromConfigFile(name='mavros_config_file',
                                              source_file=get_mavros_config_file(),
                                              description='Mavros configuration file'),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='false',
+            description='Use the simulator /clock for the ROS node clock.',
+        ),
 
         OpaqueFunction(function=get_node),
 
