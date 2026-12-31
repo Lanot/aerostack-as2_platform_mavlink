@@ -81,7 +81,7 @@ public:
    *
    * @param options Node options.
    */
-  explicit MavlinkPlatform(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+  explicit MavlinkPlatform(const rclcpp::NodeOptions & options = rclcpp::NodeOptions(), bool initialize = true);
   /**
    * @brief Destroy the Mavlink Platform object.
    */

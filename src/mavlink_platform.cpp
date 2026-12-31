@@ -46,14 +46,16 @@ void notImplemented()
 namespace as2_platform_mavlink
 {
 
-MavlinkPlatform::MavlinkPlatform(const rclcpp::NodeOptions & options)
+MavlinkPlatform::MavlinkPlatform(const rclcpp::NodeOptions & options, bool initialize)
 : as2::AerialPlatform(options)
 {
-  configureSensors();
-  configureParameters();
-  configureClients();
-  configurePublishers();
-  configureSubscribers();
+  if (initialize) {
+    configureSensors();
+    configureParameters();
+    configureClients();
+    configurePublishers();
+    configureSubscribers();
+  }
 }
 
 void MavlinkPlatform::configureSensors()
